@@ -124,6 +124,20 @@ allocproc(void)
 found:
   p->pid = allocpid();
   p->state = USED;
+//my edit
+p->usyscall = 0;
+// my edit
+// Allocate shared PID page
+p->usyscall = (struct usyscall *)kalloc();
+
+if(p->usyscall == 0){
+  freeproc(p);
+  release(&p->lock);
+  return 0;
+}
+
+memset(p->usyscall, 0, PGSIZE);
+p->usyscall->pid = p->pid;
 
   // Allocate a trapframe page.
   if((p->trapframe = (struct trapframe *)kalloc()) == 0){
