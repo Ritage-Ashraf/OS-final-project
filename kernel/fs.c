@@ -405,9 +405,10 @@ ireclaim(int dev)
 static uint
 bmap(struct inode *ip, uint bn)
 {
-  uint addr, *a;
+  uint addr, indirect, *a;
   struct buf *bp;
 
+  // direct blocks
   if(bn < NDIRECT){
     if((addr = ip->addrs[bn]) == 0){
       addr = balloc(ip->dev);
@@ -419,6 +420,7 @@ bmap(struct inode *ip, uint bn)
   }
   bn -= NDIRECT;
 
+  // singly indirect blocks
   if(bn < NINDIRECT){
     // Load indirect block, allocating if necessary.
     if((addr = ip->addrs[NDIRECT]) == 0){
@@ -429,13 +431,70 @@ bmap(struct inode *ip, uint bn)
     }
     bp = bread(ip->dev, addr);
     a = (uint*)bp->data;
-    if((addr = a[bn]) == 0){
+    if((addr = a[bn]) == 0){ // allocates requested data block if necesssary
       addr = balloc(ip->dev);
       if(addr){
         a[bn] = addr;
         log_write(bp);
       }
     }
+    brelse(bp);
+    return addr;
+  }
+
+  bn -= NINDIRECT; // represents now a position inside the doubly indirect region
+
+  // doubly indirect blocks
+  if (bn < NDINDIRECT) {
+    // allocate the doubly indirect block if it doesn't exist
+    // its address is stored in ip->addrs[NDIRECT+1]
+    if ((addr = ip->addrs[NDIRECT+1]) == 0) { // the doubly indirect pointer is stored in slot 12
+      addr = balloc(ip->dev); // if it doesn't exist, we allocate it
+
+      if(addr == 0) {
+        return 0;
+      }
+      
+      ip->addrs[NDIRECT+1] = addr;
+    }
+
+    // calculate the 2 indexes
+    uint first_idx = bn / NINDIRECT; // which index in the doubly indirect block we should follow
+    uint second_idx = bn % NINDIRECT; // which data block address inside the selected singly indirect block we need
+
+    // read the doubly indirect block
+    bp = bread(ip->dev, addr);
+    a = (uint*)bp->data;
+
+    // allocate the singly indirect block if it doesn't exist
+    if ((indirect = a[first_idx]) == 0) { //  access the selected entry in the doubly indirect block (points to a singly indirect block)
+      indirect = balloc(ip->dev); // if it doesn't exist we allocate it
+
+      if (indirect == 0) {
+        brelse(bp);
+        return 0;
+      }
+
+      a[first_idx] = indirect; // save the newly allocated block address
+      log_write(bp); // log the modification
+    }
+
+    brelse(bp); // release the obtained buffer by bread()
+
+    // read the singly indirect block
+    bp = bread(ip->dev, indirect);
+    a = (uint*)bp->data;
+
+    // allocate the requested data block if it doesn't exist
+    if ((addr = a[second_idx]) == 0) {
+      addr = balloc(ip->dev);
+
+      if (addr) {
+        a[second_idx] = addr;
+        log_write(bp);
+      }
+    }
+
     brelse(bp);
     return addr;
   }
