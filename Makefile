@@ -140,7 +140,7 @@ $K/%.o: $K/%.c
 	$(CC) $(CFLAGS) $(EXTRAFLAG) -c -o $@ $<
 
 $K/%.o: $K/%.S
-	$(CC) -g -c -o $@ $<
+	$(CC) -g -march=rv64gc -c -o $@ $<
 
 tags: $(OBJS)
 	etags kernel/*.S kernel/*.c

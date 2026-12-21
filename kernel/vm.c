@@ -144,7 +144,56 @@ walkaddr(pagetable_t pagetable, uint64 va)
 #if defined(LAB_PGTBL) || defined(SOL_MMAP) || defined(SOL_COW)
 void
 vmprint(pagetable_t pagetable) {
-  // your code here
+  //start printing
+  printf("page table %p\n",pagetable);
+  // start looping on all levels starting from root level to bottom level
+  //each level has 512 pte so loops will be from 0 to <512
+  for(int i=0; i<512; ++i){
+    pte_t top = pagetable[i];
+    // check if entry is invalid 
+    // if it is invalid skip the entry and go to the next one
+    if((top & PTE_V)== 0)
+      continue;
+    // get virtual address by shifting top index 30 bits bcz it occupies from bit 30
+    uint64 t_virtual_address = (uint64)i << 30;
+    // use function to get physical address
+    uint64 t_physical_address = (uint64)PTE2PA(top);
+    // print entry
+    printf(" ..%p: pte %p pa %p\n",(void*)t_virtual_address,(void*)top,(void*)t_physical_address);
+    //check if entry is leaf if so go to next entry
+    if(PTE_LEAF(top))
+      continue;
+
+    //not leaf so go to next level
+    // get pagetable refrenced by the top entry
+    pagetable_t middle_table = (pagetable_t)t_physical_address;
+    for(int j=0; j<512; ++j){
+      pte_t middle = middle_table[j];
+      if((middle & PTE_V)== 0)
+        continue;
+      // get virtual address by shifting top index 21 bits and adding it to va of top level
+      uint64 m_virtual_address = t_virtual_address + ((uint64)j << 21);
+      uint64 m_physical_address = (uint64)PTE2PA(middle);
+      // print entry
+      printf(" .. ..%p: pte %p pa %p\n",(void*)m_virtual_address,(void*)middle,(void*)m_physical_address);
+      if(PTE_LEAF(middle))
+        continue;
+
+      //last level
+      pagetable_t last_table = (pagetable_t)m_physical_address;
+      for(int k=0;k<512;++k){
+        pte_t bottom = last_table[k];
+        if((bottom & PTE_V)==0)
+          continue;
+        uint64 b_virtual_address = m_virtual_address + ((uint64)k << 12);
+        uint64 b_physical_address = (uint64)PTE2PA(bottom);
+        printf(" .. .. ..%p: pte %p pa %p\n",(void*)b_virtual_address,(void*)bottom,(void*)b_physical_address);
+
+      }
+
+    }
+
+  }
 }
 #endif
 
