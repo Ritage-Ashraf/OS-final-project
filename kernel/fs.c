@@ -530,6 +530,10 @@ itrunc(struct inode *ip)
     ip->addrs[NDIRECT] = 0;
   }
 
+if(ip->addrs[NDIRECT+1]){
+bp=bread(ip->dev,ip->addrs[NDIRECT+1]);
+a=(uint*)bp->data;
+}
   ip->size = 0;
   iupdate(ip);
 }
