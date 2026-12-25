@@ -533,7 +533,16 @@ itrunc(struct inode *ip)
 if(ip->addrs[NDIRECT+1]){
 bp=bread(ip->dev,ip->addrs[NDIRECT+1]);
 a=(uint*)bp->data;
-}
+for (i=0;i<NINDIRECT;i++){
+if(a[i]){
+struct buf *indirbuf=bread(ip->dev,a[i]);
+uint *blockEntries=(uint*)indirbuf->data;
+for (j=0;j<NINDIRECT;j++){
+if(blockEntries[j])
+bfree(ip->dev,blockEntries[j]);}
+brelse(indirbuf);
+bfree(ip->dev,a[i]);
+}}}
   ip->size = 0;
   iupdate(ip);
 }
