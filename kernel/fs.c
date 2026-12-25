@@ -542,7 +542,11 @@ if(blockEntries[j])
 bfree(ip->dev,blockEntries[j]);}
 brelse(indirbuf);
 bfree(ip->dev,a[i]);
-}}}
+}}
+brelse(bp);
+bfree(ip->dev,ip->addrs[NDIRECT+1]);
+ip->addrs[NDIRECT+1]=0;
+}
   ip->size = 0;
   iupdate(ip);
 }
